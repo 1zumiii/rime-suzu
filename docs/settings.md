@@ -16,7 +16,7 @@ python3 tools/settings/suzu_settings.py
 | `--schema` | `rime_ice` | 方案名 |
 | `--port` | `8767` | 端口 |
 | `--no-browser` | 关 | 不自动打开浏览器 |
-| `--idle-exit` | `0` | 闲置这么多分钟后自动退出（没有请求、也没在部署），`0` 为不退出 |
+| `--idle-exit` | `0` | 闲置指定分钟数后自动退出（无请求且未在部署），`0` 表示不退出 |
 
 ## 功能
 
@@ -29,7 +29,7 @@ python3 tools/settings/suzu_settings.py
 
 ## 配置写在哪里
 
-设置页只写自己的文件 `suzu_settings.yaml`，不改动手写的 `<方案>.custom.yaml` 的已有内容。第一次保存时，设置页在 `<方案>.custom.yaml` 的 `patch:` 末尾加入下面一行，原文件备份为 `<方案>.custom.yaml.bak-before-settings`：
+设置页只写自己的文件 `suzu_settings.yaml`，不改动手动维护的 `<方案>.custom.yaml` 已有内容。第一次保存时，设置页在 `<方案>.custom.yaml` 的 `patch:` 末尾加入下面一行，原文件备份为 `<方案>.custom.yaml.bak-before-settings`：
 
 ```yaml
   __patch: suzu_settings:/patch?
@@ -37,7 +37,7 @@ python3 tools/settings/suzu_settings.py
 
 这一行让 Rime 在应用 `<方案>.custom.yaml` 的补丁之后，再应用 `suzu_settings.yaml` 里的值，所以设置页的值优先。末尾的 `?` 表示文件可选，删掉 `suzu_settings.yaml` 后部署照常，各项回到补丁里的值。网页上的“恢复”按钮作用相同，只针对单项。
 
-`patch:` 不是文件里最后一个顶层键，或者其中已有别的 `__patch` 时，设置页不会自动修改，状态页显示“须手动接入”，按上面的写法手动加入即可。
+`patch:` 不是文件里最后一个顶层键，或者其中已有其他 `__patch` 时，设置页不会自动修改，状态页显示“须手动接入”，按上面的写法手动加入即可。
 
 ## 安全
 

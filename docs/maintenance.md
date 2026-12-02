@@ -28,7 +28,7 @@ git cherry-pick <提交>                                                        
 
 词库通过更新 `packs/packs.tsv` 中的固定提交并重新安装词库包来升级，无需合并上游提交，见 [词库包](dictionary-packs.md)。
 
-本仓库已删除用不到的双拼和九宫格方案（`double_pinyin*.schema.yaml`、`t9.schema.yaml`）、上游给编程助手的约定 `AGENTS.md`，以及上游的词库维护脚本 `others/`。摘取上游提交时，涉及这些文件的改动直接丢弃即可。
+本仓库已删除未使用的双拼和九宫格方案（`double_pinyin*.schema.yaml`、`t9.schema.yaml`）、上游给编程助手的约定 `AGENTS.md`，以及上游的词库维护脚本 `others/`。摘取上游提交时，涉及这些文件的改动直接丢弃即可。
 
 AI 重排的 Lua 脚本以 suzu-ime 的 `rime/lua/` 为唯一来源，用 `tools/sync_core.sh <suzu-ime 路径>` 同步，同步的版本记在 `lua/SUZU_IME_VERSION`。
 

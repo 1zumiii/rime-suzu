@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="llm-android/docs/preview.png" alt="Android（同文输入法 Trime）预览：GBoard 风格键盘、选错修正提示、光标换词、AI 重排的简拼候选" width="900"><br>
-  <sub>Android（Trime）预览：GBoard 风格布局。左：打完后面的字，工具栏提示把选错的“背”改成“被”。中：光标点到“心”上，候选栏按整句分列出同音字。右：简拼 <code>thyl</code> 按上文排出“太好用了”，<code>◇</code> 表示模型参与了这次排序。</sub>
+  <sub>Android（Trime）预览：GBoard 风格布局。左：打完后面的字，工具栏提示把选错的“背”改成“被”。中：光标点到“心”上，候选栏按整句分数列出同音字。右：简拼 <code>thyl</code> 按上文排出“太好用了”，<code>◇</code> 表示模型参与了这次排序。</sub>
 </p>
 
 ---
@@ -32,7 +32,7 @@ Windows：
 irm https://raw.githubusercontent.com/1zumiii/rime-suzu/main/install.ps1 | iex
 ```
 
-安装包含编译好的推理核心、模型、配置和词库，无需 git 或自行编译。脚本先列出要做的事并请求确认，再下载、核对 sha256、备份并安装。已装过旧版的，重新运行同一条命令即可升级。
+安装包包含编译好的推理核心、模型、配置和词库，无需 git 或自行编译。脚本先列出要做的事并请求确认，再下载、核对 sha256、备份并安装。已装过旧版的，重新运行同一条命令即可升级。
 
 桌面安装包自带 Suzu-UER12-PG100。希望缩短推理耗时，可以在安装时选择 Suzu-UER6-PG200。安装脚本会从 Hugging Face 下载所选模型，校验 SHA-256，并设置对应的首位门控。
 
@@ -46,11 +46,11 @@ $env:SUZU_MODEL = 'PG200'; irm https://raw.githubusercontent.com/1zumiii/rime-su
 
 可选的模型见 [模型列表](https://github.com/1zumiii/suzu-ime/blob/main/models.json)，macOS 加 `--list-models` 也可列出。
 
-- 恢复：安装前的用户目录备份在 `~/Library/Rime.backup-时间`（Windows 为用户目录名加 `.backup-时间`），改回原名即可恢复。`rime_ice.custom.yaml` 会换成本项目的版本，改过的设置在备份里。
+- 恢复：安装前的用户目录备份在 `~/Library/Rime.backup-时间`（Windows 为用户目录名加 `.backup-时间`），改回原名即可恢复。`rime_ice.custom.yaml` 会换成本项目的版本，原配置中修改过的设置保存在备份目录中。
 - 使用：桌面端默认开启 AI 重排，`Control+Shift+5` 在当前输入框临时切换。候选后带 `◇` 表示模型参与了这次排序。macOS 读取光标前的文字需要在“系统设置 → 隐私与安全性 → 辅助功能”中允许鼠须管。
 - 隐私：开发用的输入日志默认关闭。最近用过的词、词对等个人习惯以明文保存在本机用户目录，可随时删除，见 [其他功能](docs/features.md)。
 
-已有自己的 Rime 方案、只想接入 AI 重排的，见 [接入已有的 Rime 配置](https://github.com/1zumiii/suzu-ime#接入已有的-rime-配置)。版本与下载文件见 [发布页](https://github.com/1zumiii/rime-suzu/releases/latest)。
+若已有自己的 Rime 方案，仅需接入 AI 重排，见 [接入已有 Rime 方案](https://github.com/1zumiii/suzu-ime#接入已有-rime-方案)。版本与下载文件见 [发布页](https://github.com/1zumiii/rime-suzu/releases/latest)。
 
 ## 效果
 
@@ -63,9 +63,9 @@ $env:SUZU_MODEL = 'PG200'; irm https://raw.githubusercontent.com/1zumiii/rime-su
 | Suzu-UER6-PG200（Android 默认） | 1,195 | **56.4%** | 632 | 18 |
 | Suzu-UER12-PG100（桌面默认） | 1,190 | **58.2%** | 638 | 14 |
 
-三个模型的验证集按同一规则划分，题数略有差别，不是逐题配对。“改错”指原本正确的首选被模型换掉。全拼同音词 1,293 题上，PG200 为 93.43%，PG100 为 93.50%，上一版 KD500 为 92.81%。
+三个模型的验证集按同一规则划分，题数略有差别，不是逐题配对。“改错”指原本正确的首选被模型换掉。在 1,293 道全拼同音词题上，PG200 为 93.43%，PG100 为 93.50%，上一版 KD500 为 92.81%。
 
-推理在本机运行，输入内容不出设备。PG200 的模型文件约 52.8 MB，PG100 约 98.2 MB。手机上（ASUS Zenfone 10，守护进程 2 线程，每组 10 个候选），PG200 打分加候选生成的 P99 约 20 ms，常驻内存约 150 MiB。PG100 每次打分的耗时约为 PG200 的两倍，在这台手机上连续输入时约 12% 的请求超过 45 ms 时限，所以手机默认用 PG200。
+推理在本机运行，输入内容不出设备。PG200 的模型文件约 52.8 MB，PG100 约 98.2 MB。手机上（ASUS Zenfone 10，守护进程 2 线程，每组 10 个候选），PG200 打分加候选生成的 P99 约 20 ms，常驻内存约 157 MB。PG100 的单次打分耗时约为 PG200 的两倍。在这台手机上用与 PG100 结构相同的 12 层模型测试连续输入时，约 12% 的请求超过了守护进程的 45 ms 时限。Android 默认使用 PG200。
 
 ## 功能
 
@@ -75,7 +75,7 @@ $env:SUZU_MODEL = 'PG200'; irm https://raw.githubusercontent.com/1zumiii/rime-su
 - 个人词对与最近使用优先：同样的搭配再次出现时优先，最近上屏过的词提升到第 2 位。记录只保存在本机。
 - 语法模型、模糊音与误触容错：配置万象语法模型，开启平翘舌与前后鼻音模糊音。相邻按键误触仅处理 4 个字母及以上的音节。
 - 选错修正（Android）：停顿后检查句中刚选过的词。换成同页的同音候选后整句更通顺时，工具栏提示“A → B”，点按才替换。光标点到文字上时，候选栏列出可替换的同音候选，点选后只替换对应片段。
-- Android 手机端：改版 Trime 采用 GBoard 风格布局，推理在常驻进程 `rimellmd` 中运行。工具栏提供 AI 状态徽标，“设置 → AI 与输入辅助”可单独开关各项功能。
+- Android 手机端：改版 Trime 采用 GBoard 风格布局。推理默认在应用自己的独立进程中运行，随输入法启动，也可改用 Shizuku 启动的守护进程 `rimellmd`。工具栏提供 AI 状态徽标，“设置 → AI 与输入辅助”可单独开关各项功能。
 
 ## 平台
 
