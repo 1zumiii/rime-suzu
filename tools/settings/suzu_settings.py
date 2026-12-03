@@ -3,6 +3,7 @@
 
 用法：
   python3 tools/settings/suzu_settings.py [--rime-dir 目录] [--schema rime_ice] [--port 8767] [--no-browser]
+  独立客户端等其他前端：再加 --deploy-cmd "部署命令" --log-dir 日志目录
 
 设计：
 - 只写自己的文件 suzu_settings.yaml（Rime 补丁格式），并在 <方案>.custom.yaml 的 patch 末尾加一行
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import subprocess
 import sys
 import threading
@@ -70,6 +72,11 @@ FIELD_BY_PATH = {f["path"]: f for f in FIELDS}
 
 # ---------------------------------------------------------------- 平台
 
+# 命令行 --deploy-cmd、--log-dir 指定的部署命令与日志目录，用于鼠须管、小狼毫以外的前端（例如 Suzu 独立客户端）
+CUSTOM_DEPLOY = None
+CUSTOM_LOG_DIR = None
+
+
 def default_rime_dir():
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Rime"
@@ -79,6 +86,8 @@ def default_rime_dir():
 
 
 def frontend_name():
+    if CUSTOM_DEPLOY:
+        return "custom"
     if sys.platform == "darwin":
         return "squirrel"
     if os.name == "nt":
@@ -87,12 +96,26 @@ def frontend_name():
 
 
 def log_dir():
+    if CUSTOM_LOG_DIR:
+        return Path(CUSTOM_LOG_DIR)
     tmp = os.environ.get("TMPDIR") or os.environ.get("TEMP") or "/tmp"
     return Path(tmp) / f"rime.{frontend_name()}"
 
 
+def log_files():
+    """部署日志 (INFO, WARNING)。指定了 --log-dir 时取目录里最近写过的 *.INFO 及同名 *.WARNING。"""
+    if CUSTOM_LOG_DIR:
+        infos = sorted(log_dir().glob("*.INFO"), key=lambda p: p.stat().st_mtime)
+        info = infos[-1] if infos else log_dir() / "rime.INFO"
+        return info, info.with_suffix(".WARNING")
+    name = frontend_name()
+    return log_dir() / f"rime.{name}.INFO", log_dir() / f"rime.{name}.WARNING"
+
+
 def deploy_command():
     """返回触发重新部署的命令；找不到时返回 None。小狼毫未在干净环境上验证。"""
+    if CUSTOM_DEPLOY:
+        return list(CUSTOM_DEPLOY)
     if sys.platform == "darwin":
         exe = Path("/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel")
         return [str(exe), "--reload"] if exe.exists() else None
@@ -455,8 +478,7 @@ def deploy_and_wait(timeout=180):
     cmd = deploy_command()
     if cmd is None:
         raise RuntimeError("没有找到输入法的部署程序，请在输入法菜单里手动重新部署")
-    name = frontend_name()
-    info, warn = log_dir() / f"rime.{name}.INFO", log_dir() / f"rime.{name}.WARNING"
+    info, warn = log_files()
     info_off, warn_off = file_size(info), file_size(warn)
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     t0 = time.time()
@@ -615,9 +637,18 @@ def main(argv=None):
     ap.add_argument("--schema", default="rime_ice")
     ap.add_argument("--port", type=int, default=8767)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--deploy-cmd", metavar="命令",
+                    help="重新部署用的命令（按 shell 规则切分），用于鼠须管、小狼毫以外的前端，须同时给 --log-dir")
+    ap.add_argument("--log-dir", metavar="目录", help="该前端的 Rime 日志目录，部署结果从里面最新的 *.INFO 读取")
     ap.add_argument("--idle-exit", type=float, default=0, metavar="分钟",
                     help="闲置这么多分钟（没有任何请求、也没在部署）后自动退出，0 为不退出")
     a = ap.parse_args(argv)
+    if bool(a.deploy_cmd) != bool(a.log_dir):
+        ap.error("--deploy-cmd 与 --log-dir 须同时给出")
+    global CUSTOM_DEPLOY, CUSTOM_LOG_DIR
+    if a.deploy_cmd:
+        CUSTOM_DEPLOY = shlex.split(a.deploy_cmd)
+        CUSTOM_LOG_DIR = str(Path(a.log_dir).expanduser())
     root = Path(a.rime_dir).expanduser()
     if not root.is_dir():
         sys.exit(f"Rime 用户目录不存在：{root}")

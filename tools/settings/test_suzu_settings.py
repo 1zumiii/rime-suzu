@@ -2,6 +2,7 @@
 """suzu_settings.py 的自测：只用编造的配置与临时目录。用法：python3 -I tools/settings/test_suzu_settings.py"""
 import http.client
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -158,6 +159,40 @@ class DeployLogTest(unittest.TestCase):
         r = ss.parse_deploy_log(lines)
         self.assertEqual(r["failure"], 0)
         self.assertEqual(r["schemas"], {"success": 3, "failure": 0})
+
+
+class CustomFrontendTest(Base):
+    """--deploy-cmd / --log-dir：部署命令与日志目录来自命令行，不找鼠须管、小狼毫。"""
+
+    def tearDown(self):
+        ss.CUSTOM_DEPLOY = ss.CUSTOM_LOG_DIR = None
+        super().tearDown()
+
+    def test_deploy_with_custom_command(self):
+        logs = self.root / "logs"
+        logs.mkdir()
+        (logs / "rime.old.INFO").write_text("I1 deployer.cc:97] 1 tasks ran: 0 success, 1 failure.\n", encoding="utf-8")
+        os.utime(logs / "rime.old.INFO", (1, 1))   # 旧前端留下的日志，不该被读到
+        fake = (
+            "import pathlib, sys, time\n"
+            "d = pathlib.Path(sys.argv[1])\n"
+            "(d / 'rime.suzu.WARNING').write_text('E1 x.cc:1] bad thing\\n')\n"
+            "time.sleep(0.2)\n"
+            "(d / 'rime.suzu.INFO').write_text('I2 deployer.cc:97] 2 tasks ran: 2 success, 0 failure.\\n')\n"
+        )
+        ss.CUSTOM_DEPLOY = [sys.executable, "-I", "-c", fake, str(logs)]
+        ss.CUSTOM_LOG_DIR = str(logs)
+        (logs / "rime.suzu.INFO").write_text("", encoding="utf-8")
+        self.assertEqual(ss.frontend_name(), "custom")
+        self.assertEqual(ss.deploy_command(), ss.CUSTOM_DEPLOY)
+        r = ss.deploy_and_wait(timeout=10)
+        self.assertTrue(r["finished"])
+        self.assertEqual(r["result"]["success"], 2)
+        self.assertEqual(r["errors"], 1)
+
+    def test_options_go_together(self):
+        with self.assertRaises(SystemExit):
+            ss.main(["--rime-dir", str(self.root), "--deploy-cmd", "true", "--no-browser"])
 
 
 class HttpTest(Base):
