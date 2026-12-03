@@ -1,0 +1,182 @@
+name: sync-frost-dict
+
+on:
+  schedule:
+    # 每月 1 日和 15 日 UTC 04:00（北京时间 12:00），约每两周运行一次
+    - cron: '0 4 1,15 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: 同步白霜词库上游并更新词库包
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: 检查白霜上游最新提交
+        id: check
+        run: |
+          CURRENT=$(awk -F '\t' '$1 == "frost" {print $3}' packs/packs.tsv)
+          LATEST=$(git ls-remote https://github.com/gaboolic/rime-frost.git HEAD | awk '{print $1}')
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ -z "$LATEST" ]; then
+            echo "无法读取上游 HEAD" >&2
+            exit 1
+          fi
+          if [ "$CURRENT" = "$LATEST" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "白霜词库已是最新：$CURRENT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "发现新版白霜：$CURRENT -> $LATEST"
+          fi
+
+      - name: 打包并校验白霜词库 ZIP
+        if: steps.check.outputs.changed == 'true'
+        id: build
+        env:
+          LATEST_COMMIT: ${{ steps.check.outputs.latest }}
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, os, shutil, subprocess, sys, zipfile
+
+          commit = os.environ["LATEST_COMMIT"]
+          out_dir = os.path.join(os.environ["RUNNER_TEMP"], "dict-packs")
+          os.makedirs(out_dir, exist_ok=True)
+          work = os.path.join(out_dir, ".frost")
+          tmp = work + ".tmp"
+          os.makedirs(tmp, exist_ok=True)
+
+          # 用临时名录让 dict_pack.py 按新提交拉取并校验格式
+          tmp_cat = os.path.join(out_dir, "catalog.json")
+          with open(tmp_cat, "w", encoding="utf-8") as f:
+              json.dump({
+                  "schema": 1,
+                  "default_pack": "frost",
+                  "packs": [{
+                      "id": "frost",
+                      "title": "白霜词库",
+                      "schema_label": "白霜",
+                      "source": "白霜拼音（rime-frost），派生自雾凇拼音",
+                      "license": "GPL-3.0",
+                      "repo": "https://github.com/gaboolic/rime-frost.git",
+                      "commit": commit,
+                      "main_dict": "rime_frost.dict.yaml",
+                  }],
+              }, f, ensure_ascii=False)
+
+          env = os.environ.copy()
+          env["SUZU_DICT_CATALOG_FILE"] = tmp_cat
+          into = "cn_dicts_frost"
+          subprocess.run(
+              [sys.executable, "-I", "tools/dict_pack.py", "install", "frost",
+               "--rime-dir", tmp, "--into", into, "--schema", "suzu"],
+              check=True, env=env,
+          )
+          os.makedirs(work, exist_ok=True)
+          for name in sorted(os.listdir(tmp)):
+              if name.startswith(into):
+                  shutil.move(os.path.join(tmp, name), os.path.join(work, name))
+          shutil.move(os.path.join(tmp, "suzu.dict.yaml"), os.path.join(work, into, "pack.main.yaml"))
+          shutil.move(os.path.join(tmp, "dict_pack.lock"), os.path.join(work, into, "pack.lock"))
+          shutil.rmtree(tmp)
+
+          zip_name = f"frost-{commit[:12]}.zip"
+          zip_path = os.path.join(out_dir, zip_name)
+          with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for dirpath, dirnames, files in os.walk(work):
+                  dirnames.sort()
+                  for fn in sorted(files):
+                      p = os.path.join(dirpath, fn)
+                      info = zipfile.ZipInfo(os.path.relpath(p, work).replace(os.sep, "/"), (1980, 1, 1, 0, 0, 0))
+                      info.compress_type = zipfile.ZIP_DEFLATED
+                      info.external_attr = 0o644 << 16
+                      with open(p, "rb") as fh:
+                          z.writestr(info, fh.read(), compresslevel=9)
+
+          with open(zip_path, "rb") as fh:
+              data = fh.read()
+          sha = hashlib.sha256(data).hexdigest()
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"zip_path={zip_path}\n")
+              out.write(f"zip_name={zip_name}\n")
+              out.write(f"size={len(data)}\n")
+              out.write(f"sha256={sha}\n")
+          EOF
+
+      - name: 上传词库包到 dict-packs Release
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload dict-packs "${{ steps.build.outputs.zip_path }}" --clobber
+
+      - name: 更新 packs/packs.tsv 并推送
+        if: steps.check.outputs.changed == 'true'
+        env:
+          LATEST_COMMIT: ${{ steps.check.outputs.latest }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          commit = os.environ["LATEST_COMMIT"]
+          with open("packs/packs.tsv", encoding="utf-8") as f:
+              lines = f.readlines()
+          out = []
+          for line in lines:
+              parts = line.rstrip("\n").split("\t")
+              if len(parts) >= 3 and parts[0] == "frost":
+                  parts[2] = commit
+                  out.append("\t".join(parts) + "\n")
+              else:
+                  out.append(line)
+          with open("packs/packs.tsv", "w", encoding="utf-8") as f:
+              f.writelines(out)
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packs/packs.tsv
+          git commit -m "chore(packs): 更新白霜词库至 ${LATEST_COMMIT:0:12}"
+          git push origin main
+
+      - name: 同步更新 suzu-ime/dicts.json
+        if: steps.check.outputs.changed == 'true'
+        env:
+          SUZU_IME_TOKEN: ${{ secrets.SUZU_IME_TOKEN }}
+          LATEST_COMMIT: ${{ steps.check.outputs.latest }}
+          ZIP_NAME: ${{ steps.build.outputs.zip_name }}
+          ZIP_SIZE: ${{ steps.build.outputs.size }}
+          ZIP_SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          if [ -z "$SUZU_IME_TOKEN" ]; then
+            echo "::warning::未配置 SUZU_IME_TOKEN，已上传 Release 并更新 packs.tsv，但需手动同步 suzu-ime/dicts.json"
+            exit 0
+          fi
+          git clone "https://x-access-token:${SUZU_IME_TOKEN}@github.com/1zumiii/suzu-ime.git" "$RUNNER_TEMP/suzu-ime"
+          cd "$RUNNER_TEMP/suzu-ime"
+          python3 - <<'EOF'
+          import json, os
+          with open("dicts.json", encoding="utf-8") as f:
+              data = json.load(f)
+          for p in data["packs"]:
+              if p["id"] == "frost":
+                  p["commit"] = os.environ["LATEST_COMMIT"]
+                  p["url"] = f"https://github.com/1zumiii/rime-suzu/releases/download/dict-packs/{os.environ['ZIP_NAME']}"
+                  p["sha256"] = os.environ["ZIP_SHA256"]
+                  p["size"] = int(os.environ["ZIP_SIZE"])
+          with open("dicts.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dicts.json
+          git commit -m "chore(dict): 更新白霜词库名录至 ${LATEST_COMMIT:0:12}"
+          git push origin main

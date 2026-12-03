@@ -54,18 +54,18 @@ $env:SUZU_MODEL = 'PG200'; irm https://raw.githubusercontent.com/1zumiii/rime-su
 
 ## 效果
 
-桌面默认使用 [Suzu-UER12-PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100)，Android 默认使用 [Suzu-UER6-PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200)。评测在鼠须管的 librime 中逐键输入两字母简拼。题目取自知乎、天涯和清华树洞，按帖子划分验证集，答案为原文中的词。首位门控均为 1.5。
+当前提供两款模型：[Suzu-UER12-PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100)（高精度模型，桌面端及主流移动设备推荐）和 [Suzu-UER6-PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200)（轻量模型，适合中低端或内存受限设备）。评测在鼠须管的 librime 中逐键输入两字母简拼。题目取自知乎、天涯和清华树洞，按帖子划分验证集，答案为原文中的词。首位门控均为 1.5。
 
 | 设置 | 题数 | 首选 | 改动首位 | 其中改错 |
 |---|---:|---:|---:|---:|
 | 不用模型分（同一批候选按 Rime 原名次排序） | 1,195 | 28.5% | | |
 | Suzu-UER6-KD500（上一版） | 1,190 | 54.0% | 547 | 12 |
-| Suzu-UER6-PG200（Android 默认） | 1,195 | **56.4%** | 632 | 18 |
-| Suzu-UER12-PG100（桌面默认） | 1,190 | **58.2%** | 638 | 14 |
+| Suzu-UER6-PG200（轻量模型） | 1,195 | **56.4%** | 632 | 18 |
+| Suzu-UER12-PG100（高精度模型） | 1,190 | **58.2%** | 638 | 14 |
 
 三个模型的验证集按同一规则划分，题数略有差别，不是逐题配对。“改错”指原本正确的首选被模型换掉。在 1,293 道全拼同音词题上，PG200 为 93.43%，PG100 为 93.50%，上一版 KD500 为 92.81%。
 
-推理在本机运行，输入内容不出设备。PG200 的模型文件约 52.8 MB，PG100 约 98.2 MB。手机上（ASUS Zenfone 10，守护进程 2 线程，每组 10 个候选），PG200 打分加候选生成的 P99 约 20 ms，常驻内存约 157 MB。PG100 的单次打分耗时约为 PG200 的两倍。在这台手机上用与 PG100 结构相同的 12 层模型测试连续输入时，约 12% 的请求超过了守护进程的 45 ms 时限。Android 默认使用 PG200。
+推理在本机运行，输入内容不出设备。推理核心在输入间隙异步预解码上文并复用 KV 缓存，按键时只需为候选打分。PG200 权重约 52.8 MB（常驻内存约 157 MB），PG100 权重约 98.2 MB（常驻内存约 300 MB）。Android 端会按芯片指令集自动推荐合适模型，也可以在设置中随时切换。各平台的详细延迟与压测数据见 [suzu-ime 技术报告](https://github.com/1zumiii/suzu-ime/blob/main/docs/technical-report.md)。
 
 ## 功能
 
