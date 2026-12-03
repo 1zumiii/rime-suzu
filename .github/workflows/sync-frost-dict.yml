@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
 
@@ -112,12 +112,22 @@ jobs:
               out.write(f"sha256={sha}\n")
           EOF
 
-      - name: 上传词库包到 dict-packs Release
+      - name: 上传词库包到 dict-packs Release 并清理旧包
         if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          CURRENT_ZIP: ${{ steps.build.outputs.zip_name }}
         run: |
           gh release upload dict-packs "${{ steps.build.outputs.zip_path }}" --clobber
+          # 按更新时间只保留最新的 3 个 frost-*.zip，兼顾旧版 App 过渡并避免附件堆积
+          OLD_ASSETS=$(gh release view dict-packs --json assets --jq \
+            '[.assets[] | select(.name | test("^frost-[0-9a-f]{12}\\.zip$"))] | sort_by(.updatedAt) | reverse | .[3:] | .[].name')
+          for asset in $OLD_ASSETS; do
+            if [ "$asset" != "$CURRENT_ZIP" ]; then
+              echo "清理旧白霜包：$asset"
+              gh release delete-asset dict-packs "$asset" -y
+            fi
+          done
 
       - name: 更新 packs/packs.tsv 并推送
         if: steps.check.outputs.changed == 'true'
