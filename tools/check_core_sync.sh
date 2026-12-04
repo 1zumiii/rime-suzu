@@ -5,8 +5,10 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${1:-${SUZU_IME:-$HERE/../suzu-ime}}"
-read -r name rev < "$HERE/lua/SUZU_IME_VERSION"
-[[ "$name" == "suzu-ime" && "$rev" =~ ^[0-9a-f]{7,40}$ ]] || { echo "lua/SUZU_IME_VERSION 的内容不是“suzu-ime <提交>”"; exit 1; }
+read -r name rev < "$HERE/lua/SUZU_IME_VERSION" || true
+# 兼容只写提交号的格式
+if [[ -z "${rev:-}" && "$name" =~ ^[0-9a-f]{7,40}$ ]]; then rev="$name"; name="suzu-ime"; fi
+[[ "$name" == "suzu-ime" && "${rev:-}" =~ ^[0-9a-f]{7,40}$ ]] || { echo "lua/SUZU_IME_VERSION 的内容不是“suzu-ime <提交>”或提交号"; exit 1; }
 git -C "$SRC" cat-file -e "$rev^{commit}" 2>/dev/null || { echo "$SRC 里没有提交 $rev"; exit 1; }
 # 文件清单取自 sync_core.sh，两处不会各写一份
 FILES="$(sed -n 's/^FILES="\(.*\)"$/\1/p' "$HERE/tools/sync_core.sh")"
