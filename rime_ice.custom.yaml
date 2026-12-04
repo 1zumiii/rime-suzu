@@ -37,7 +37,8 @@ patch:
   translator/contextual_suggestions: true
   translator/max_homophones: 7
   translator/max_homographs: 7
-  translator/max_sentences: 8   # 造句数量，给 AI 重排多条整句候选（ime-113）。librime ≥ 1.17.0 生效，鼠须管的 1.16.0 忽略此项
+  translator/max_sentences: 16   # 造句数量，给 AI 重排多条整句候选。librime ≥ 1.17.0 生效，鼠须管的 1.16.0 忽略此项
+  translator/sentence_cutoff_threshold: 100   # 关闭 librime 默认 0.1 的整句输出分差截断，避免整句被提前砍成单句
 
   # ---------- 5. 语法模型标记（lua/model_badge_filter.lua） ----------
   # 整句组出来的候选后面加 ❖；放在 cn_en_spacer 之后，保证在 corrector 之后
