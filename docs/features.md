@@ -43,7 +43,7 @@ Android 版只有打开“选词语料”记录时才归档，否则旧记录直
 
 ## 语法模型
 
-本仓库配置了万象语法模型 `wanxiang-lts-zh-hans.gram`（约 400 MB），用于改善整句输入时的同音字选择，鼠须管、小狼毫和改版同文都自带 octagram 插件。模型文件不在仓库中，来源是 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data/releases)（CC BY 4.0）。一键安装时会询问是否下载，下载后核对作者公布的 sha256 再放进用户目录。不下载、下载失败或校验不一致时，安装脚本从配置里去掉 `grammar` 与 `translator/contextual_suggestions`，部署时不再报找不到文件。以后想加上，重新运行安装并选择下载即可。手动安装时自行下载放入用户目录。整句候选带 `❖` 标记（`model_badge_filter.lua`）。
+本仓库配置了万象语法模型 `wanxiang-lts-zh-hans.gram`（约 400 MB），用于改善整句输入时的同音字选择，Suzu for macOS、鼠须管、小狼毫和 Suzu IME Android 都自带 octagram 插件。Suzu for macOS 可在设置的“模型”页面下载语法模型，也可从鼠须管目录复制已有的模型文件。模型文件不在仓库中，来源是 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data/releases)（CC BY 4.0）。一键安装时会询问是否下载，下载后核对作者公布的 sha256 再放进用户目录。不下载、下载失败或校验不一致时，安装脚本从配置里去掉 `grammar` 与 `translator/contextual_suggestions`，部署时不再报找不到文件。以后想加上，重新运行安装并选择下载即可。手动安装时自行下载放入用户目录。整句候选带 `❖` 标记（`model_badge_filter.lua`）。
 
 ## 模糊音与误触容错
 

@@ -1,8 +1,22 @@
 # 安装
 
+## macOS 原生输入法（推荐）
+
+Suzu for macOS 是基于 macOS 原生输入法框架开发的独立输入法，专为本地 AI 推理设计，内置本方案、白霜词库、本地推理核心及设置应用，无需安装鼠须管。目前处于预览阶段。
+
+1. 从 [发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载并安装 `suzu-macos-*.pkg`。
+2. 在“系统设置 → 键盘 → 输入法”中添加 Suzu。
+3. 打开 Suzu 设置，按首次使用引导完成授权并下载模型。
+
+安装包尚未经过 Apple 公证，首次安装时需要手动放行，具体步骤见[发布说明](https://github.com/1zumiii/suzu-ime/releases/latest)。
+
+输入法安装在 `/Library/Input Methods`，用户数据保存在 `~/Library/Application Support/Suzu`，与鼠须管的 `~/Library/Rime` 相互独立。
+
+已使用鼠须管的用户，可在 Suzu 设置的“迁移”页面导入用户词库、输入习惯及模型文件。
+
 ## 一行命令安装
 
-本节适用于 macOS 和 Windows。安装包包含编译好的推理核心、Suzu-UER12-PG100 模型、配置、雾凇词库和补充词条，无需 Git、Python 或自行编译。脚本先下载并核对 SHA-256，再备份现有配置，然后安装、部署。开发用的输入日志（选词统计、语料记录、输入事件流）默认关闭。最近用过的词、词对等个人习惯以明文保存在本机，见 [其他功能](features.md)。
+本节适用于鼠须管（macOS）和小狼毫（Windows）。安装包包含编译好的推理核心、Suzu-UER12-PG100 模型、配置、雾凇词库和补充词条，无需 Git、Python 或自行编译。脚本先下载并核对 SHA-256，再备份现有配置，然后安装、部署。开发用的输入日志（选词统计、语料记录、输入事件流）默认关闭。最近用过的词、词对等个人习惯以明文保存在本机，见 [其他功能](features.md)。
 
 ```bash
 # macOS（Apple 芯片，macOS 13 及以上，需先装好鼠须管）
