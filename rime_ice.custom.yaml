@@ -37,6 +37,7 @@ patch:
   translator/contextual_suggestions: true
   translator/max_homophones: 7
   translator/max_homographs: 7
+  translator/max_sentences: 8   # 造句数量，给 AI 重排多条整句候选（ime-113）。librime ≥ 1.17.0 生效，鼠须管的 1.16.0 忽略此项
 
   # ---------- 5. 语法模型标记（lua/model_badge_filter.lua） ----------
   # 整句组出来的候选后面加 ❖；放在 cn_en_spacer 之后，保证在 corrector 之后
