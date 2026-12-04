@@ -38,6 +38,7 @@
 local DEFAULTS = {
     code_pattern = '[a-z]{2,}',
     max_candidates = 10,
+    sentence_max_candidates = 16,   -- 整句候选组参与重排的上限（短词仍用 max_candidates）
     expected_length_weight = 0,
     freq_beta = 1.5,
     pair_gamma = 1.5,
@@ -51,6 +52,10 @@ local DEFAULTS = {
     stage2_min_rest = 4,        -- 剩余拼音至少 N 个字母才跑第二阶段（输入过程中的半截拼音不值得推理）
     generate = true,            -- 候选生成（只在统一排序下）；processor 据此给核心设置词典目录与 gen_beam
     gen_k = 10,                 -- 每次生成的词数
+    lattice_beam = nil,         -- 词图神经束搜索束宽（nil = 按平台默认：桌面 2、Android 1；0 = 关闭）
+    lattice_min_chars = 6,      -- 首条全码候选至少这么多字才启用词图束搜索（短词沿用快速路径）
+    lattice_homophones = 7,     -- 词图每个音节跨度的同音词上限
+    lattice_budget_ms = 80,     -- 单键词图束搜索时限（ms）
     ranker = "unified",         -- unified：统一排序（rank_unified.lua），关 AI 时也排序；legacy：旧的融合与门控
     badge = "◇",       -- 模型改了首位
     badge_dim = true,  -- 模型参与了排序、首位没变时挂暗标记（badge 后加 U+FE0E）
@@ -303,6 +308,8 @@ local function init_config(env)
     if v ~= nil then cfg.gate_margin_short = math.max(0, v) end
     v = sc:get_int("llm_rerank/max_candidates")
     if v then cfg.max_candidates = v end
+    v = sc:get_int("llm_rerank/sentence_max_candidates")
+    if v then cfg.sentence_max_candidates = v end
     v = get_config_number(sc, "llm_rerank/fuzzy_penalty")
     if v ~= nil then cfg.fuzzy_penalty = math.max(0, v) end
     v = sc:get_int("llm_rerank/scan_limit")
@@ -323,6 +330,14 @@ local function init_config(env)
     if gv ~= nil then cfg.generate = gv end
     v = sc:get_int("llm_rerank/gen_k")
     if v then cfg.gen_k = math.max(1, v) end
+    v = sc:get_int("llm_rerank/lattice_beam")
+    if v ~= nil then cfg.lattice_beam = math.max(0, math.min(8, v)) end
+    v = sc:get_int("llm_rerank/lattice_min_chars")
+    if v then cfg.lattice_min_chars = math.max(2, v) end
+    v = sc:get_int("llm_rerank/lattice_homophones")
+    if v then cfg.lattice_homophones = math.max(1, math.min(15, v)) end
+    v = sc:get_int("llm_rerank/lattice_budget_ms")
+    if v then cfg.lattice_budget_ms = math.max(10, v) end
     local rk = sc:get_string("llm_rerank/ranker")
     if rk ~= nil and rk ~= "" then cfg.ranker = rk end
     if okru then cfg.uni = ru.load(sc) end
@@ -374,10 +389,12 @@ local function get_scores(llm, cands)
 end
 
 -- 打分组大小：llm_rerank/max_candidates，超过核心上限时降到核心上限（_G.llm_cand_cap 由打分时发现，processor 重读配置时清掉）
-local function cand_limit()
+local function cand_limit(is_sentence)
+    local want = cfg.max_candidates
+    if is_sentence and cfg.sentence_max_candidates > want then want = cfg.sentence_max_candidates end
     local cap = _G.llm_cand_cap
-    if cap and cap < cfg.max_candidates then return cap end
-    return cfg.max_candidates
+    if cap and cap < want then return cap end
+    return want
 end
 
 -- yield 包装：capture 非空时把候选收集起来，否则直接 yield
@@ -570,6 +587,74 @@ local function add_generated(feats, cand_of, all, n, has_model, best_e, input, c
     return skip_tail
 end
 
+-- 整句词图神经束搜索（ime-119 混合方案）：长句且模型就绪时，从词图生成 1～2 条整句候选并入打分组重排。
+local function add_lattice(feats, cand_of, all, n, has_model, best_e, cc, input, context, llm, skip_tail)
+    if not (has_model and best_e == #input and llm and llm.lattice) then return end
+    if cc < cfg.lattice_min_chars then return end
+    local beam = cfg.lattice_beam
+    if beam == nil then beam = llm.set_lexicon and 1 or 2 end
+    if beam <= 0 then return end
+    local okl, ll = pcall(llm.lattice, context, input, beam, cfg.lattice_homophones, cfg.lattice_budget_ms)
+    if not okl or type(ll) ~= "table" or #ll == 0 then return end
+
+    local have, pos = {}, {}
+    for _, f in ipairs(feats) do have[f.t] = f end
+    for i, c in ipairs(all) do if not pos[c.text] then pos[c.text] = i end end
+
+    local novel = {}
+    local novel_fallback = {}
+    for _, item in ipairs(ll) do
+        local w = item and item.w
+        if type(w) == "string" and w ~= "" and not have[w] and not is_weird(w) and drawable(w) then
+            novel[#novel + 1] = w
+            novel_fallback[w] = item.s
+        end
+    end
+    if #novel == 0 then return end
+
+    -- 补打深度 32 模型分，与原生候选分数口径对齐；附带原生首位凑够 >=2 条避免 FewCandidates
+    local novel_scores = {}
+    if llm.score and all[1] then
+        local req = { all[1].text }
+        for _, w in ipairs(novel) do req[#req + 1] = w end
+        local oks, res = pcall(llm.score, context, req, false)
+        if oks and type(res) == "table" then
+            novel_scores = get_scores(llm, novel) or {}
+        end
+    end
+
+    local hints = _G.rank_hints
+    local rec = (hints and hints.input == input) and hints.rec or {}
+    local freq_eff = _G.ai_rerank_freq_eff
+    local prev_any = okpp and pp.prev() or nil
+    local st0 = all[1] and all[1]._start
+    local extra_rank = n
+    for _, w in ipairs(novel) do
+        local s = novel_scores[w]
+        if type(s) ~= "number" or s <= -1e9 then s = novel_fallback[w] end
+        if type(s) == "number" and s > -1e9 then
+            local i = pos[w]
+            local cand
+            if i then
+                cand, skip_tail[i] = all[i], true
+            else
+                local okc, c = pcall(Candidate, "sentence", type(st0) == "number" and st0 or 0, #input, w, "")
+                cand = okc and c or nil
+            end
+            if cand then
+                extra_rank = extra_rank + 1
+                local f = { t = w, s = s, ty = cand.type, r = i or extra_rank,
+                            inr = i and 1 or 0, dw = word_dw(w), fq = freq_eff and freq_eff(w) or 0,
+                            pr = pp_raw("eff", prev_any, w), ch = pp_raw("choice_eff", prev_any, input, w),
+                            fz = 0, wd = 0, rec = rec[w] or 0 }
+                feats[#feats + 1] = f
+                cand_of[f] = cand
+                have[w] = f
+            end
+        end
+    end
+end
+
 -- 第一阶段合并请求（核心提供 score_gen 时）：打分与生成一次提交，共用第一阶段时限。
 -- 返回 ok, result, why（与 pcall(llm.score) 相同）和生成结果（表；false = 试过但没生成出来；nil = 没试）
 local function score_gen(llm, context, cands, input, mode)
@@ -750,7 +835,7 @@ local function inner(translation, env)
     if _G.ai_rerank_context_get then ctx_text = _G.ai_rerank_context_get() end
     local context = (ctx_text or ""):gsub('%s+', '')
     if rp then rp.c = tail_chars(context, 30) end   -- 模型实际看到的上文（核心只取最后 30 个字）
-    local kmax = cand_limit()
+    local kmax = cand_limit(all[1] and all[1].type == "sentence")
     local cands = {}
     for i, c in ipairs(all) do
         if i > kmax then break end
@@ -831,6 +916,7 @@ local function inner(translation, env)
         local cand_of = {}
         for i = 1, n do cand_of[feats[i]] = all[i] end
         local skip_tail = add_generated(feats, cand_of, all, n, has_model, best_e, input, context, llm, rp, gen_pre)
+        add_lattice(feats, cand_of, all, n, has_model, best_e, cc, input, context, llm, skip_tail)
         local sorted = ru.order(feats, p, lam)
         local base_top = lam > 0 and ru.order(feats, p, 0)[1] or sorted[1]
         if ru.gate_top(sorted, base_top, p, lam, ru.gate_for(p, hn, cc)) then flags.gated = 1 end
@@ -1070,6 +1156,36 @@ local function inner(translation, env)
     finish()
 end
 
+-- === 候选异常诊断 ===
+-- 只记数字与候选类型，不记拼音和候选文字，写进用户目录的 suzu_diag.txt（与核心的诊断同一个文件）。
+-- 纯拼音输入（2～12 个字母，不以 i、u、v 开头）时：进过滤器时 capture 没复位、上游送来的候选不足 3 个、或准备输出的比上游少且不足 3 个，
+-- 就写一次，连同最近 16 次过滤调用的摘要。每 30 秒最多一次，进程内最多 200 次。
+local diag = { ring = {}, next = 1, last = 0, dumps = 0 }
+
+local function diag_note(rec)
+    diag.ring[diag.next] = rec
+    diag.next = diag.next % 16 + 1
+end
+
+local function diag_dump(why, rec)
+    local now = os.time()
+    if diag.dumps >= 200 or now - diag.last < 30 then return end
+    diag.last = now
+    diag.dumps = diag.dumps + 1
+    local ok, ud = pcall(function() return rime_api.get_user_data_dir() end)
+    if not ok or not ud or ud == "" then return end
+    local path = ud .. "/suzu_diag.txt"
+    local f = io.open(path, "a")
+    if not f then return end
+    f:write(string.format("=== %s lua anomaly=%s %s\n", os.date("%m-%d %H:%M:%S"), why, rec))
+    f:write("recent filter calls (oldest first): time input_len native(types) cap ok stuck exhausted\n")
+    for i = 0, 15 do
+        local r = diag.ring[(diag.next + i - 1) % 16 + 1]
+        if r then f:write("  ", r, "\n") end
+    end
+    f:close()
+end
+
 -- === 外层包装 ===
 -- 开关关闭：原样惰性透传（不取尽候选）。
 -- 开关打开：只取前 scan_limit 个候选做重排（雾凇词库大，输入单个字母时候选数以万计，
@@ -1077,6 +1193,7 @@ end
 -- inner 出错时退回原生顺序，不让候选窗变空。
 return function(translation0, env)
     use_config(env)
+    local diag_stuck = capture ~= nil   -- 上一次调用没走到 capture = nil：说明有重入或中途退出
     -- 读入候选时先跳过画不出的：不占重排名额，选词统计里的位次也与实际显示一致
     if okgg then pcall(gg.refresh) end
     local translation = translation0
@@ -1160,6 +1277,30 @@ return function(translation0, env)
         append_line("llm_latency.txt", string.format("%d|%.1f|%d|s1=%s|s2=%s|shr=%s", #input,
             (os.clock() - t0) * 1000, (_G.llm_infer_n or 0) - n0,
             flags.s1 or "-", flags.s2 or "-", flags.shr or "-"))
+    end
+
+    do
+        local input = env.engine.context.input or ""
+        local types, tn = {}, {}
+        for _, c in ipairs(native) do
+            local ty = c.type or "?"
+            if not types[ty] then types[ty] = 0; tn[#tn + 1] = ty end
+            types[ty] = types[ty] + 1
+        end
+        table.sort(tn)
+        local parts = {}
+        for _, ty in ipairs(tn) do parts[#parts + 1] = ty .. ":" .. types[ty] end
+        local rec = string.format("%s len=%d native=%d(%s) cap=%d ok=%d stuck=%d exhausted=%d",
+            os.date("%H:%M:%S"), #input, #native, table.concat(parts, ","), #cap, ok and 1 or 0,
+            diag_stuck and 1 or 0, #native < cfg.scan_limit and 1 or 0)
+        diag_note(rec)
+        if #input >= 2 and #input <= 12 and input:match("^[a-hj-tw-z][a-z']*$") then   -- 不以 i、u、v 开头
+            local why = nil
+            if diag_stuck then why = "stuck"
+            elseif #native < 3 then why = "native"
+            elseif #cap < 3 and #cap < #native then why = "cap" end
+            if why then pcall(diag_dump, why, rec) end
+        end
     end
 
     for _, c in ipairs(cap) do yield(c) end
