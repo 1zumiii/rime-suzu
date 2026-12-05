@@ -75,6 +75,9 @@ FIELDS = [
     {"group": "编辑", "path": "suzu_fix/cursor_swap", "type": "bool", "safe": True,
      "label": "光标换词",
      "help": "光标移到已输入的文字上时，候选窗列出同音替换候选。按数字键替换，按 Esc 收起。"},
+    {"group": "中英混输", "path": "llm_rerank/mixed_ambiguous", "type": "bool", "safe": True,
+     "label": "高歧义英文识别",
+     "help": "识别能拼成拼音的英文单词，如 bug、meeting。开启后可能增加输入延迟。"},
 ]
 FIELD_BY_PATH = {f["path"]: f for f in FIELDS}
 
