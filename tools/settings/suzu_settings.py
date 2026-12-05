@@ -72,6 +72,9 @@ FIELDS = [
     {"group": "最近用过的词", "path": "recent_boost_filter/min_pair", "type": "float", "min": 0, "max": 10, "step": 0.1,
      "label": "词对提升阈值",
      "help": "词对计数至少多大才提升。约需重复出现两次才达到 1.5，单次偶然搭配不提升。"},
+    {"group": "编辑", "path": "suzu_fix/cursor_swap", "type": "bool", "safe": True,
+     "label": "光标换词",
+     "help": "用鼠标或方向键把光标移到已输入的文字上时，候选窗列出可替换的同音词。按数字键替换，按 Esc 收起。"},
 ]
 FIELD_BY_PATH = {f["path"]: f for f in FIELDS}
 
