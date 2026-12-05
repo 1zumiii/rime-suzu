@@ -7,7 +7,7 @@
 1. 不要用 `__patch` 引用带 `/+` 的文件。这样 `/+` 不会按“追加”处理，而会整段替换官方的 `speller/algebra`，导致所有简拼（`zm`、`zuijd`）失效。应使用 `"speller/algebra/+": { __include: algebra_extra:/rules }`。`tools/verify_build.sh` 会在安装前检查这一点。
 2. 不要用 `@last`。它表示“替换最后一项”，会挤掉官方末尾的 `uniquifier`。追加应使用 `@before last` 或 `@after last`。
 3. 补丁键按字典序依次生效，带数字的 `@before N` 依赖前面的插入。同一个键只能写一次，因此 `@before 0`、`@after last` 这类位置各只能由一个组件使用。
-4. 替换已存在的 `rime_llm.so` 须先删除再复制。原地覆盖会使 macOS 缓存的旧代码签名与新内容不符，加载时内核直接以 `SIGKILL (Code Signature Invalid)` 终止进程，输入法一启动即崩溃，反复崩溃后系统会将其从已启用的输入法中移除。suzu-ime 的 `macos/install_llm.sh` 已按此处理。
+4. 替换已存在的 `rime_llm.so` 须先删除再复制。原地覆盖会使 macOS 缓存的旧代码签名与新内容不符，加载时内核直接以 `SIGKILL (Code Signature Invalid)` 终止进程，输入法一启动即崩溃，反复崩溃后系统会将其从已启用的输入法中移除。suzu-ime 的 `macos/squirrel/install_llm.sh` 已按此处理。
 5. 鼠须管的开关状态按输入框独立保存，新输入框会恢复默认值，因此需要常开的开关应把默认值设为开。
 6. 不要把绑定了引擎的对象缓存为 Lua 模块级变量。鼠须管的每个输入框和应用都有独立的引擎，而 Lua 模块是共享的。把 `Component.Translator(...)` 存为模块级变量后，后创建的输入框会使用已销毁引擎中的翻译器，`query` 时访问野指针，进程因段错误退出（崩溃报告中为 `ScriptTranslator::Query`）。应存放在 `env` 中，随引擎一同销毁。
 7. 雾凇的 `.gitignore` 会忽略 `*.custom.yaml`，本仓库沿用了这条规则，并放行根目录、`windows/` 和 `llm-android/trime/` 下的此类文件。
