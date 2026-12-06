@@ -4,23 +4,9 @@ AI 重排根据本次输入会话中刚上屏的内容调整候选顺序。四�
 
 ## 模型与性能
 
-当前提供两款模型：12 层高精度模型 Suzu-UER12-PG100（桌面端默认，Android 上支持 i8mm 的设备优先推荐，如骁龙 8 Gen 1 及以上）和 6 层轻量模型 Suzu-UER6-PG200（适合中低端或内存受限的移动设备）。两个模型均基于 UER 的中文 GPT-2，在论坛口语文本上继续预训练，再用原词微调。PG100 和 PG200 的 Q8_0 权重分别约为 98.2 MB 和 52.8 MB。两个模型使用同一份词表，手动换模型时请同时安装配套词表。下载和评测条件见模型卡：[PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100) · [PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200)。
+当前提供两款模型：12 层高精度模型 [Suzu-UER12-PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100)（Q8_0 约 98.2 MB，桌面端默认）和 6 层轻量模型 [Suzu-UER6-PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200)（Q8_0 约 52.8 MB，适合中低端或内存受限设备）。两个模型使用同一份词表，手动换模型时请同时替换配套词表。
 
-在 2,400 道固定候选的两字母简拼题中，PG200 的首选准确率为 61.9%，PG100 为 63.7%，上一版 KD500 为 59.5%。在 1,293 道固定候选全拼题中，三者分别为 93.43%、93.50% 和 92.81%。
-
-在 Suzu IME 1.1.0（macOS 预览版）中逐键输入，首位门控 1.5 时，按帖子划分的验证集首选准确率 PG200 为 53.9%，PG100 为 56.0%，KD500 为 49.9%。长句整句输入（全拼）的首选准确率，在聊天长句上 PG200 为 83.7%、PG100 为 75.9%（关闭 AI 为 61.1%），在困难长句上分别为 61.6%、53.8%（关闭 AI 为 27.7%）。在相同实时计算预算下，PG200 能够更充分地完成整句搜索；在简拼与短词单次打分场景中，PG100 仍保持更高的准确率。
-
-旧模型的评测和下载链接见 [Suzu 仓库](https://github.com/1zumiii/Suzu)。
-
-三端共用同一份推理核心。下表为 1.1.0 的实测数据。macOS 为 Suzu for macOS 逐键回放时触发 AI 的按键耗时（Apple M1 Pro，4 线程）。Android 为推理核心在 ASUS Zenfone 10（i8mm 版，2 线程）上命中缓存时打分加候选生成的耗时。
-
-| 平台 | 条件 | PG200 P50 / P99 | PG100 P50 / P99 | 内存 |
-|---|---|---|---|---|
-| macOS | 两字母简拼 | 15.9 / 38.0 ms | 22.1 / 46.7 ms | 约 244 MB（Suzu 进程，PG100） |
-| macOS | 长句整句 | 45.3 / 119.5 ms | 58.7 / 138.7 ms | 随键增量计算，实测耗时相对真实手感偏保守 |
-| Android | 打分加候选生成 | 16.2 / 21.2 ms | 26.4 / 33.9 ms | 约 159 MB / 297 MB |
-
-Windows 数据已过时，待 Windows 原生 App 推出后重测。旧核心的对应数字和测试方法见 [suzu-ime 的技术报告](https://github.com/1zumiii/suzu-ime/blob/main/docs/technical-report.md)。
+最新实际输入准确率、整句输入评测及各平台推理延迟与内存数据，统一在 [Suzu IME 效果与性能](https://github.com/1zumiii/suzu-ime#效果与性能) 和 [技术报告](https://github.com/1zumiii/suzu-ime/blob/main/docs/technical-report.md) 维护。模型架构、固定候选集评测与历史版本见 [Suzu 模型仓库](https://github.com/1zumiii/Suzu)。
 
 ## 使用
 
