@@ -1,11 +1,13 @@
 # rime-suzu
 
 > [!IMPORTANT]
-> **本仓库是 Suzu 的 Rime 输入方案与词库配置。为最大程度发挥 AI 性能，主要开发工作现已集中于 [suzu-ime](https://github.com/1zumiii/suzu-ime)。**
+> **维护状态**
 >
-> Android 与 macOS 用户请前往主仓库下载 Suzu 独立输入法，新的 AI 功能与性能优化只在主仓库发布。Windows 原生客户端也将在主仓库推出。本仓库不再跟进 AI 推理核心的更新，继续维护方案配置与词库包，并提供鼠须管与小狼毫的安装。
+> 本仓库作为 Suzu 的传统 Rime 集成方案与词库配置保留，已不再与原生客户端同步更新。后续新功能、性能优化及交互改进优先在原生客户端中推出，本仓库继续维护输入方案与词库包，并提供鼠须管与小狼毫的兼容安装。
 >
-> **[前往 Suzu IME 主仓库](https://github.com/1zumiii/suzu-ime)** · **[下载客户端](https://github.com/1zumiii/suzu-ime/releases/latest)** · **[效果与性能评测](https://github.com/1zumiii/suzu-ime#效果与性能)**
+> 推荐前往 [Suzu IME](https://github.com/1zumiii/suzu-ime) 获取最新的 Android、macOS 与 Windows 原生客户端。
+>
+> **[前往 Suzu IME 主仓库](https://github.com/1zumiii/suzu-ime)** · **[下载原生客户端](https://github.com/1zumiii/suzu-ime/releases/latest)** · **[效果与性能评测](https://github.com/1zumiii/suzu-ime#效果与性能)**
 
 基于 [雾凇拼音（rime-ice）](https://github.com/iDvel/rime-ice)，词库以“词库包”形式安装，支持雾凇与白霜自由切换。
 
@@ -22,8 +24,9 @@
 
 | 平台 | 安装方式 |
 |---|---|
-| Android（arm64，Android 11+） | 前往 [suzu-ime 发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载独立客户端 |
-| macOS（Apple 芯片，macOS 15+） | 前往 [suzu-ime 发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载 Suzu for macOS |
+| Android（Android 11+，arm64） | 前往 [suzu-ime 发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载 Suzu IME |
+| macOS（macOS 15+，Apple 芯片） | 前往 [suzu-ime 发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载 Suzu for macOS（预览版） |
+| Windows（Windows 10/11，x64） | 前往 [suzu-ime 发布页](https://github.com/1zumiii/suzu-ime/releases/latest) 下载 Suzu for Windows（预览版） |
 | macOS（鼠须管，Apple 芯片，macOS 13+） | 安装[鼠须管](https://github.com/rime/squirrel/releases)后，执行下方安装命令 |
 | Windows（小狼毫 0.17） | 在 PowerShell 中执行下方安装命令 |
 

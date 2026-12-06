@@ -16,7 +16,7 @@
 
 ## 本机记录一览
 
-下列文件都在用户目录（macOS 为 `~/Library/Rime`，手机为 Trime 的 `files/rime`）。内容为明文，只在本机，不会同步。删除对应文件即可清空。
+下列文件均保存在 Rime 用户目录（macOS 鼠须管为 `~/Library/Rime`，Windows 小狼毫为小狼毫用户目录）。内容为明文，只留在本机，不会同步，删除对应文件即可清空。独立客户端的数据位置与管理方式见 [suzu-ime](https://github.com/1zumiii/suzu-ime)。
 
 | 文件 | 记录内容 | 何时记录 | 保留策略 |
 |---|---|---|---|
@@ -28,7 +28,7 @@
 | `select_replay.jsonl` | 回放数据（明文）：拼音、上文最后 30 个字、所选词、打分组里各候选的模型分与各融合项计数 | 与 `select_corpus.tsv` 同一开关、同一批样本 | 超过 2 MB 分卷并压缩，不丢弃 |
 | `input_log.jsonl` | 输入事件流（明文）：选词（拼音、所选词、候选与各项分数）、上屏文字、删除与失步事件 | 只在存在 `input_log.enabled` 时 | 超过 2 MB 分卷并压缩，分卷保留 30 天（`llm_rerank/input_log_days`），过期删除 |
 
-Android 版只有打开“选词语料”记录时才归档，否则旧记录直接丢弃。归档文件超过 512 KB 时，改名为带时间的分卷，并尽量用 gzip 压缩（Windows 上没有 gzip，保留明文分卷）。归档写入成功后才从活动文件里删除旧记录，写入失败不会丢失记录。
+归档文件超过 512 KB 时，改名为带时间的分卷，并尽量用 gzip 压缩（Windows 上没有 gzip，保留明文分卷）。归档写入成功后才从活动文件里删除旧记录，写入失败不会丢失记录。
 
 本仓库不包含任何个人语料或个人权重，也不发布用个人数据训练的模型。个人化微调的方法见 [个人化说明](https://github.com/1zumiii/suzu-ime/blob/main/docs/personalization.md)，可在自己的设备上复现。微调出的权重只应留在本机。
 
@@ -43,7 +43,7 @@ Android 版只有打开“选词语料”记录时才归档，否则旧记录直
 
 ## 语法模型
 
-本仓库配置了万象语法模型 `wanxiang-lts-zh-hans.gram`（约 400 MB），用于改善整句输入时的同音字选择，Suzu for macOS、鼠须管、小狼毫和 Suzu IME Android 都自带 octagram 插件。Suzu for macOS 可在设置的“模型”页面下载语法模型，也可从鼠须管目录复制已有的模型文件。模型文件不在仓库中，来源是 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data/releases)（CC BY 4.0）。一键安装时会询问是否下载，下载后核对作者公布的 sha256 再放进用户目录。不下载、下载失败或校验不一致时，安装脚本从配置里去掉 `grammar` 与 `translator/contextual_suggestions`，部署时不再报找不到文件。以后想加上，重新运行安装并选择下载即可。手动安装时自行下载放入用户目录。整句候选带 `❖` 标记（`model_badge_filter.lua`）。
+本仓库配置了万象语法模型 `wanxiang-lts-zh-hans.gram`（约 400 MB），用于改善整句输入时的同音字选择，鼠须管与小狼毫均自带 octagram 插件。模型文件不在仓库中，来源是 [amzxyz/rime-wanxiang-data](https://github.com/amzxyz/rime-wanxiang-data/releases)（CC BY 4.0）。一键安装时会询问是否下载，下载后核对作者公布的 SHA-256 再放进用户目录。不下载、下载失败或校验不一致时，安装脚本会从配置中去掉 `grammar` 与 `translator/contextual_suggestions`，部署时不再报找不到文件。以后想加上，重新运行安装并选择下载即可。手动安装时自行下载放入用户目录。整句候选带 `❖` 标记（`model_badge_filter.lua`）。独立客户端的语法模型下载与管理见 [suzu-ime](https://github.com/1zumiii/suzu-ime)。
 
 ## 模糊音与误触容错
 
