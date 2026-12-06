@@ -49,7 +49,7 @@ tools/install-dev.sh --pack frost   # 换用 frost 词库包。省略 --pack 时
 
 词库不在仓库里，`tools/install-dev.sh` 会调用 `tools/dict_pack.py` 按固定提交下载并安装词库包，首次需要联网并要求已安装 git 与 Python 3，之后用本地缓存（`~/.cache/suzu-dict-packs`）。`tools/install-dev.sh` 不覆盖以下文件：`*.userdb`（词频库）、`installation.yaml`、`user.yaml`、`recent_words.tsv`、`recent_pairs.tsv`、冷词记录和已存在的 `custom_phrase.txt`。安装后须重启输入法（`Squirrel --quit`，下次输入时由系统重新启动）。
 
-AI 重排的推理核心 `rime_llm.so` 须自行编译，再用 suzu-ime 仓库的 `macos/squirrel/install_llm.sh` 连同模型一起安装，步骤见 [suzu-ime 的 macOS 说明](https://github.com/1zumiii/suzu-ime/blob/main/macos/README.md)。
+AI 重排的推理核心 `rime_llm.so` 须自行编译，版本与 `lua/` 一致，即 `lua/SUZU_IME_VERSION` 记录的 suzu-ime 提交 `1febd46`。在 suzu-ime 中检出该提交，编译后用 `macos/install_llm.sh` 连同模型一起安装，步骤见该版本的 [macOS 说明](https://github.com/1zumiii/suzu-ime/blob/1febd46/macos/README.md)。
 
 ## 从源码安装：Windows（小狼毫）
 
@@ -64,7 +64,7 @@ AI 重排的推理核心 `rime_llm.so` 须自行编译，再用 suzu-ime 仓库�
 
 **安装后须重新部署。** 最稳妥的办法是点击托盘图标中的“重新部署”。从普通终端直接运行 `WeaselDeployer.exe /deploy` 通常不会触发编译，反而会弹出“方案选单设定”窗口并阻塞，因为它从当前进程里无法与服务端正常通信。要无人值守，须在小狼毫服务运行时通过交互式计划任务启动部署器，suzu-ime 的 `windows/deploy_airerank.ps1` 就是这样做的。脚本不复制 `weasel.yaml`，用户自己的小狼毫样式会保留，样式覆盖应写在 `weasel.custom.yaml` 中。
 
-Windows 上的 AI 重排与 macOS、Android 共用同一套 `ai_rerank_*` Lua 脚本，光标上文接入层 `ai_rerank_app_ctx.lua` 也是共用的。推理核心 `rime_llm.dll` 由 suzu-ime 构建，构建、部署与回滚脚本见 [suzu-ime 的 Windows 说明](https://github.com/1zumiii/suzu-ime/blob/main/windows/README.md)。模型 `suzu.gguf` 与 `suzu.vocab.txt` 须放入用户目录。suzu-ime 的 `deploy_airerank.ps1` 用于把旧的 `llm_*` 配置切换到共用 Lua，通过本仓库模板全新安装时无需运行此脚本。
+Windows 与鼠须管共用同一套 `ai_rerank_*` Lua 脚本，光标上文接入层 `ai_rerank_app_ctx.lua` 也是共用的。推理核心 `rime_llm.dll` 由 suzu-ime 的 `1febd46` 构建，构建、部署与回滚脚本见该版本的 [Windows 说明](https://github.com/1zumiii/suzu-ime/blob/1febd46/windows/README.md)。模型 `suzu.gguf` 与 `suzu.vocab.txt` 须放入用户目录。suzu-ime 的 `deploy_airerank.ps1` 用于把旧的 `llm_*` 配置切换到共用 Lua，通过本仓库模板全新安装时无需运行此脚本。
 
 ## 从源码安装：Android（Trime）
 

@@ -48,12 +48,6 @@ FIELDS = [
     {"group": "AI 排序", "path": "llm_rerank/stage2", "type": "bool",
      "label": "四字两阶段排序",
      "help": "将四字输入拆为两个双字词，分别排序后组合。"},
-    {"group": "AI 排序", "path": "llm_rerank/unified/stick", "type": "float", "min": 0, "max": 5, "step": 0.1,
-     "label": "前缀稳定性",
-     "help": "数值越大，长句输入时已显示的前缀越稳定。0 为关闭。"},
-    {"group": "AI 排序", "path": "llm_rerank/long_sentence_keep", "type": "int", "min": 0, "max": 10, "step": 1,
-     "label": "长句候选上限",
-     "help": "限制 6 字及以上整句候选的显示数量。0 为不限。"},
     {"group": "个人习惯", "path": "llm_rerank/pair_gamma", "type": "float", "min": 0, "max": 5, "step": 0.1,
      "label": "个人词对系数",
      "help": "数值越大，常用的前后词搭配越靠前。0 为关闭。"},
@@ -72,12 +66,6 @@ FIELDS = [
     {"group": "最近用过的词", "path": "recent_boost_filter/min_pair", "type": "float", "min": 0, "max": 10, "step": 0.1,
      "label": "词对提升阈值",
      "help": "词对计数达到该值才提升。重复出现约两次可达 1.5。"},
-    {"group": "编辑", "path": "suzu_fix/cursor_swap", "type": "bool", "safe": True,
-     "label": "光标换词",
-     "help": "光标移到已输入的文字上时，候选窗列出同音替换候选。按数字键替换，按 Esc 收起。"},
-    {"group": "中英混输", "path": "llm_rerank/mixed_ambiguous", "type": "bool", "safe": True,
-     "label": "高歧义英文识别",
-     "help": "识别能拼成拼音的英文单词，如 bug、meeting。开启后可能增加输入延迟。"},
 ]
 FIELD_BY_PATH = {f["path"]: f for f in FIELDS}
 

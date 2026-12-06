@@ -1,9 +1,9 @@
 # rime-suzu
 
 > [!IMPORTANT]
-> **本仓库是 Suzu 的 Rime 输入方案与词库配置，主要开发工作现已集中于 [suzu-ime](https://github.com/1zumiii/suzu-ime)。**
+> **本仓库是 Suzu 的 Rime 输入方案与词库配置。为最大程度发挥 AI 性能，主要开发工作现已集中于 [suzu-ime](https://github.com/1zumiii/suzu-ime)。**
 >
-> Android 与 macOS 用户请前往主仓库下载 Suzu 独立输入法，最新 AI 功能与性能优化优先在主仓库发布。Windows 原生客户端也将在主仓库推出。本仓库继续提供鼠须管与小狼毫的安装和兼容支持。
+> Android 与 macOS 用户请前往主仓库下载 Suzu 独立输入法，新的 AI 功能与性能优化只在主仓库发布。Windows 原生客户端也将在主仓库推出。本仓库不再跟进 AI 推理核心的更新，继续维护方案配置与词库包，并提供鼠须管与小狼毫的安装。
 >
 > **[前往 Suzu IME 主仓库](https://github.com/1zumiii/suzu-ime)** · **[下载客户端](https://github.com/1zumiii/suzu-ime/releases/latest)** · **[效果与性能评测](https://github.com/1zumiii/suzu-ime#效果与性能)**
 
@@ -18,8 +18,6 @@
 - **语法模型、模糊音与误触容错**：配置万象语法模型，支持平翘舌与前后鼻音模糊音，相邻按键误触仅处理 4 个字母及以上的音节。
 - **词库包机制**：支持雾凇与白霜词库包在线安装与切换，可叠加自定义补充词条。
 
-注：AI 整句输入、中英混输、候选超时补刷及最新底层性能优化目前仅随 `suzu-ime` 发布。本仓库当前安装包为 `v0.4.0`（2026-11-27），适配最新推理核心的 `v0.5.0` 收官包整理中。
-
 ## 安装
 
 | 平台 | 安装方式 |
@@ -30,9 +28,6 @@
 | Windows（小狼毫 0.17） | 在 PowerShell 中执行下方安装命令 |
 
 ### 鼠须管与小狼毫
-
-> [!NOTE]
-> 以下一行安装命令当前拉取的是 `v0.4.0` 安装包，包含上下文重排与简拼生成等基础 AI 能力。如需体验最新整句输入、中英混输与性能优化，macOS 用户请直接使用 [Suzu for macOS](https://github.com/1zumiii/suzu-ime/releases/latest)。
 
 macOS（鼠须管）：
 
@@ -75,7 +70,7 @@ tools/install-dev.sh                 # 安装配置和词库包（首次需要�
 tools/install-dev.sh --pack frost    # 换用其他词库包，见 docs/dictionary-packs.md
 ```
 
-下载 [Suzu-UER6-PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200) 或 [Suzu-UER12-PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100) 的 GGUF 权重和配套词表，分别保存为 `suzu.gguf` 和 `suzu.vocab.txt`。鼠须管用户可参照 [suzu-ime 的 macOS 说明](https://github.com/1zumiii/suzu-ime/blob/main/macos/README.md) 编译并安装推理核心 `rime_llm.so`，再重启输入法。Windows 安装步骤见 [安装文档](docs/install.md)。
+下载 [Suzu-UER6-PG200](https://huggingface.co/IzumiThe3rd/Suzu-UER6-PG200) 或 [Suzu-UER12-PG100](https://huggingface.co/IzumiThe3rd/Suzu-UER12-PG100) 的 GGUF 权重和配套词表，分别保存为 `suzu.gguf` 和 `suzu.vocab.txt`。推理核心需与 `lua/` 同版本，按 `lua/SUZU_IME_VERSION` 记录的 suzu-ime 提交 `1febd46` 编译。鼠须管用户参照该版本的 [macOS 说明](https://github.com/1zumiii/suzu-ime/blob/1febd46/macos/README.md) 编译并安装 `rime_llm.so`，再重启输入法。Windows 安装步骤见 [安装文档](docs/install.md)。
 
 ## 文档
 
