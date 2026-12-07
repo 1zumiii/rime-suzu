@@ -261,7 +261,7 @@ function renderPacks() {
 
 function renderStatus() {
   const s = S.status;
-  const hook = { ok: "已接入", missing: "未接入（第一次保存时自动接入）", manual: "须手动接入" }[s.hook];
+  const hook = { ok: "已接入", manual: "须更新方案（__patch 未引用 suzu_settings）" }[s.hook];
   const items = [
     ["用户目录", s.rime_dir],
     ["方案", s.schema],
@@ -289,7 +289,7 @@ async function saveSettings(deploy) {
     const r = await api("/api/settings", { overrides: draft, deploy });
     load(r.state);
     let t = `已保存 ${r.saved} 项覆盖。`;
-    if (r.hook === "added" || r.hook === "created") t += `\n已在 ${S.status.schema}.custom.yaml 末尾加入 __patch 引用（原文件备份为 .bak-before-settings）。`;
+    if (r.hook === "removed") t += `\n已删除 ${S.status.schema}.custom.yaml 里旧版的 __patch 引用（原文件备份为 .bak-before-settings）。`;
     if (deploy) t += "\n" + deployText(r.deploy);
     else t += "\n重新部署后生效。";
     say(t, r.deploy && (!r.deploy.finished || r.deploy.result.failure || r.deploy.errors) ? "bad" : "ok");

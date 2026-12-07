@@ -1,9 +1,12 @@
 # Rime schema
 # encoding: utf-8
 
-# 先应用用户方案补丁，再按当前词库包更新显示名。
+# 先应用用户方案补丁和 Suzu 设置页的覆盖值，再按当前词库包更新显示名。
+# suzu_settings 必须直接列在这里：嵌套在 rime_ice.custom.yaml 的 patch 里引用时，
+# "llm_rerank/xxx" 会被展开成整块 llm_rerank，替换掉其余默认项。
 __patch:
   - rime_ice.custom:/patch?
+  - suzu_settings:/patch?
   - suzu_pack:/patch?
 
 # 方案说明

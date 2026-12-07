@@ -6,8 +6,9 @@
   独立客户端等其他前端：再加 --deploy-cmd "部署命令" --log-dir 日志目录
 
 设计：
-- 只写自己的文件 suzu_settings.yaml（Rime 补丁格式），并在 <方案>.custom.yaml 的 patch 末尾加一行
-  __patch: suzu_settings:/patch? 引用它。手写的 custom.yaml 其余内容（含注释）不改；设置文件不存在时部署照常。
+- 只写自己的文件 suzu_settings.yaml（Rime 补丁格式），由方案的 __patch 链（rime_ice.custom 之后）引用；
+  设置文件不存在时部署照常。旧版在 <方案>.custom.yaml 的 patch 里加过一行 __patch 引用，
+  嵌套引用会让 llm_rerank 等只剩本页改过的键，保存时删掉这一行（原文件先备份）。
 - 生效值读编译产物 build/<方案>.schema.yaml，网页上同时显示“当前生效”和“本页覆盖”。
 - 候选映射直接读写 emoji_custom.txt，格式与安卓设置页、lua/emoji_custom.lua 一致，几秒内生效，无须部署。
 - 词库包切换调用同目录上一级的 dict_pack.py。
@@ -30,7 +31,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 SETTINGS_FILE = "suzu_settings.yaml"
-HOOK = "__patch: suzu_settings:/patch?"
+HOOK = "  - suzu_settings:/patch?"   # 方案 __patch 链里的一项
+LEGACY_HOOK = re.compile(r"^\s+__patch:\s*suzu_settings:/patch\??\s*$")
+LEGACY_CREATED = "# 由 Suzu 设置页创建\npatch:\n  __patch: suzu_settings:/patch?\n"
 EMOJI_FILE = "emoji_custom.txt"
 EMOJI_HEADER = "# 候选映射：每行“键<Tab>候选”，候选可以是表情或任意文字，多个用空格隔开。键全是小写字母时按拼音匹配输入，否则按词匹配候选。\n"
 
@@ -245,53 +248,48 @@ class RimeDir:
         return self.root / "build" / f"{self.schema}.schema.yaml"
 
     # --- 接入
+    @property
+    def source_schema(self):
+        return self.root / f"{self.schema}.schema.yaml"
+
     def hook_state(self):
-        """'ok'：已接入；'missing'：可自动接入；'manual'：custom.yaml 结构特殊，须手动接入。"""
-        if not self.custom.exists():
-            return "missing"
-        text = self.custom.read_text(encoding="utf-8")
-        if re.search(r"^\s+__patch:\s*suzu_settings:/patch\??\s*$", text, re.M):
+        """'ok'：方案 __patch 链引用了 suzu_settings（或方案不在本目录，由前端接好）；'manual'：须更新方案。"""
+        if not self.source_schema.exists():
             return "ok"
-        return "missing" if self._hook_insert_point(text) is not None else "manual"
+        text = self.source_schema.read_text(encoding="utf-8")
+        return "ok" if re.search(r"^\s+-\s*suzu_settings:/patch\??\s*$", text, re.M) else "manual"
 
-    @staticmethod
-    def _hook_insert_point(text):
-        """找 patch: 映射的子项缩进。要求 patch 是最后一个顶层键，且其中没有别的 __patch。"""
-        lines = text.splitlines()
-        top = [i for i, l in enumerate(lines) if l and not l[0].isspace() and not l.startswith("#")]
-        if not top or not re.match(r"^patch:\s*(#.*)?$", lines[top[-1]]):
-            return None
-        child = None
-        for l in lines[top[-1] + 1:]:
-            if l.strip() and not l.lstrip().startswith("#"):
-                child = len(l) - len(l.lstrip(" "))
-                break
-        if child is None or child == 0:
-            child = 2
-        body = "\n".join(lines[top[-1] + 1:])
-        if re.search(r"^\s+__patch\s*:", body, re.M):
-            return None
-        return child
-
-    def ensure_hook(self):
-        state = self.hook_state()
-        if state == "ok":
-            return "ok"
-        if state == "manual":
-            raise RuntimeError(f"{self.custom.name} 的结构无法自动接入，请在 patch: 下手动加一行：{HOOK}")
+    def drop_legacy_hook(self):
+        """删掉旧版加在 custom.yaml patch 里的引用。返回是否改了文件。"""
         if not self.custom.exists():
-            write_atomic(self.custom, f"# 由 Suzu 设置页创建\npatch:\n  {HOOK}\n")
-            return "created"
+            return False
         text = self.custom.read_text(encoding="utf-8")
-        indent = self._hook_insert_point(text)
-        if not text.endswith("\n"):
-            text += "\n"
-        text += f"\n{' ' * indent}# Suzu 设置页的覆盖值（{SETTINGS_FILE}），文件不存在时不影响部署\n{' ' * indent}{HOOK}\n"
+        if not any(LEGACY_HOOK.match(l) for l in text.splitlines()):
+            return False
+        if text == LEGACY_CREATED:
+            self.custom.unlink()
+            return True
         backup = self.custom.with_name(self.custom.name + ".bak-before-settings")
         if not backup.exists():
-            backup.write_text(self.custom.read_text(encoding="utf-8"), encoding="utf-8")
-        write_atomic(self.custom, text)
-        return "added"
+            backup.write_text(text, encoding="utf-8")
+        out = []
+        for l in text.splitlines():
+            if not LEGACY_HOOK.match(l):
+                out.append(l)
+                continue
+            if out and re.match(r"^\s+# Suzu 设置页的覆盖值", out[-1]):
+                out.pop()
+            if out and not out[-1].strip():
+                out.pop()
+        write_atomic(self.custom, "\n".join(out) + "\n")
+        return True
+
+    def ensure_hook(self):
+        """返回 'ok' 或 'removed'（删掉了旧版引用）。方案未接入时报错，不写任何文件。"""
+        if self.hook_state() == "manual":
+            raise RuntimeError(f"{self.source_schema.name} 的 __patch 没有引用 suzu_settings，请更新 rime-suzu，"
+                               f"或在 rime_ice.custom:/patch? 之后手动加一行：{HOOK.strip()}")
+        return "removed" if self.drop_legacy_hook() else "ok"
 
     # --- 覆盖值
     def overrides(self):
@@ -313,7 +311,7 @@ class RimeDir:
 
     def write_overrides(self, values):
         lines = [
-            "# 由 Suzu 设置页生成，请在设置页里修改。经 " + f"{self.schema}.custom.yaml 末尾的 __patch 引用，优先于其中的同名设置。",
+            f"# 由 Suzu 设置页生成，请在设置页里修改。由 {self.schema}.schema.yaml 的 __patch 在 {self.schema}.custom 之后引用，优先于其中的同名设置。",
             "patch:",
         ]
         for f in FIELDS:

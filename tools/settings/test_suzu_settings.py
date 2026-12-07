@@ -67,37 +67,44 @@ class YamlTest(unittest.TestCase):
 
 
 class HookTest(Base):
-    def test_add_hook_keeps_original(self):
-        self.rime.custom.write_text(CUSTOM, encoding="utf-8")
-        self.assertEqual(self.rime.hook_state(), "missing")
-        self.assertEqual(self.rime.ensure_hook(), "added")
-        text = self.rime.custom.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith(CUSTOM))
-        self.assertIn("\n  " + ss.HOOK + "\n", text)
+    LEGACY = "\n  # Suzu 设置页的覆盖值（suzu_settings.yaml），文件不存在时不影响部署\n  __patch: suzu_settings:/patch?\n"
+
+    def test_schema_in_repo_references_settings(self):
+        # 嵌套在 custom.yaml 里的引用会整块替换 llm_rerank，必须由方案 __patch 链直接引用
+        text = (ss.REPO / "rime_ice.schema.yaml").read_text(encoding="utf-8")
+        chain = text.split("__patch:", 1)[1].split("\n\n", 1)[0]
+        self.assertLess(chain.index("rime_ice.custom:/patch?"), chain.index("suzu_settings:/patch?"))
+
+    def test_no_schema_in_dir_is_ok(self):
         self.assertEqual(self.rime.hook_state(), "ok")
         self.assertEqual(self.rime.ensure_hook(), "ok")
-        self.assertEqual(text.count(ss.HOOK), 1)
-        bak = self.root / "rime_ice.custom.yaml.bak-before-settings"
-        self.assertEqual(bak.read_text(encoding="utf-8"), CUSTOM)
+        self.assertFalse(self.rime.custom.exists())
 
-    def test_create_when_missing(self):
-        self.assertEqual(self.rime.ensure_hook(), "created")
-        self.assertEqual(self.rime.hook_state(), "ok")
-
-    def test_four_space_indent(self):
-        self.rime.custom.write_text("patch:\n    a/b: 1\n", encoding="utf-8")
-        self.rime.ensure_hook()
-        self.assertIn("\n    " + ss.HOOK + "\n", self.rime.custom.read_text(encoding="utf-8"))
-
-    def test_manual_when_patch_not_last(self):
-        self.rime.custom.write_text("patch:\n  a: 1\nother:\n  b: 2\n", encoding="utf-8")
+    def test_old_schema_is_manual(self):
+        self.rime.source_schema.write_text("__patch:\n  - rime_ice.custom:/patch?\n", encoding="utf-8")
         self.assertEqual(self.rime.hook_state(), "manual")
         with self.assertRaises(RuntimeError):
             self.rime.ensure_hook()
+        self.rime.source_schema.write_text("__patch:\n  - rime_ice.custom:/patch?\n  - suzu_settings:/patch?\n", encoding="utf-8")
+        self.assertEqual(self.rime.hook_state(), "ok")
 
-    def test_manual_when_other_patch_directive(self):
-        self.rime.custom.write_text("patch:\n  __patch: other:/patch\n", encoding="utf-8")
-        self.assertEqual(self.rime.hook_state(), "manual")
+    def test_remove_legacy_appended_hook(self):
+        self.rime.custom.write_text(CUSTOM + self.LEGACY, encoding="utf-8")
+        self.assertEqual(self.rime.ensure_hook(), "removed")
+        self.assertEqual(self.rime.custom.read_text(encoding="utf-8"), CUSTOM)
+        bak = self.root / "rime_ice.custom.yaml.bak-before-settings"
+        self.assertIn("__patch: suzu_settings", bak.read_text(encoding="utf-8"))
+        self.assertEqual(self.rime.ensure_hook(), "ok")
+
+    def test_remove_legacy_created_file(self):
+        self.rime.custom.write_text(ss.LEGACY_CREATED, encoding="utf-8")
+        self.assertEqual(self.rime.ensure_hook(), "removed")
+        self.assertFalse(self.rime.custom.exists())
+
+    def test_keep_custom_without_hook(self):
+        self.rime.custom.write_text(CUSTOM, encoding="utf-8")
+        self.assertEqual(self.rime.ensure_hook(), "ok")
+        self.assertEqual(self.rime.custom.read_text(encoding="utf-8"), CUSTOM)
 
 
 class OverrideTest(Base):
@@ -240,7 +247,7 @@ class HttpTest(Base):
         st, data = self.req("POST", "/api/settings", {"overrides": {"llm_rerank/unified/top_gate": 3}}, token=self.app.token)
         self.assertEqual(st, 200, data)
         out = json.loads(data)
-        self.assertEqual(out["hook"], "added")
+        self.assertEqual(out["hook"], "ok")
         self.assertEqual(self.rime.overrides(), {"llm_rerank/unified/top_gate": 3.0})
 
     def test_reject_out_of_range(self):
@@ -252,7 +259,7 @@ class HttpTest(Base):
         st, data = self.req("GET", "/api/state")
         self.assertEqual(st, 200)
         s = json.loads(data)
-        self.assertEqual(s["status"]["hook"], "missing")
+        self.assertEqual(s["status"]["hook"], "ok")
         self.assertTrue(any(p["name"] == "frost" for p in s["packs"]))
 
 
